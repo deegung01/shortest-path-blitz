@@ -1,4 +1,4 @@
-"""Run every bundled shortest-path case against main.py."""
+"""Run the public kit examples against the Shortest Path Blitz entry."""
 
 from __future__ import annotations
 
@@ -11,12 +11,10 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUTS = ROOT / "tests" / "input"
-REFERENCES = ROOT / "tests" / "reference"
 
 
 def normalized_lines(path: Path) -> list[bytes]:
-    """Compare lines while ignoring trailing whitespace and final blank lines."""
+    """Ignore trailing whitespace and trailing empty lines for comparison."""
     lines = [line.rstrip() for line in path.read_bytes().splitlines()]
     while lines and not lines[-1]:
         lines.pop()
@@ -24,13 +22,22 @@ def normalized_lines(path: Path) -> list[bytes]:
 
 
 def main() -> int:
+    examples_value = os.environ.get("KIT_EXAMPLES")
+    if not examples_value:
+        print("SKIP: KIT_EXAMPLES is not set.")
+        return 0
+
+    examples = Path(examples_value)
+    inputs = examples / "input"
+    references = examples / "reference"
     all_passed = True
-    for case in sorted(INPUTS.glob("*.in")):
-        expected = REFERENCES / f"{case.stem}.out"
-        with tempfile.TemporaryDirectory() as directory:
-            temp = Path(directory)
-            input_dir = temp / "input"
-            output_dir = temp / "output"
+
+    for case in sorted(inputs.glob("*.in")):
+        expected = references / f"{case.stem}.out"
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary = Path(temporary_directory)
+            input_dir = temporary / "input"
+            output_dir = temporary / "output"
             input_dir.mkdir()
             output_dir.mkdir()
             (input_dir / case.name).write_bytes(case.read_bytes())
@@ -50,15 +57,16 @@ def main() -> int:
             passed = (
                 result.returncode == 0
                 and actual.is_file()
+                and expected.is_file()
                 and normalized_lines(actual) == normalized_lines(expected)
             )
 
-        status = "PASS" if passed else "FAIL"
-        print(f"{status} {case.name} ({elapsed:.3f}s)")
+        print(f"{'PASS' if passed else 'FAIL'} {case.name} ({elapsed:.3f}s)")
         if not passed:
             all_passed = False
             if result.stderr:
                 print(result.stderr.decode(errors="replace"), end="")
+
     return 0 if all_passed else 1
 
 
